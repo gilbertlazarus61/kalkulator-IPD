@@ -21,7 +21,7 @@ const Drip = (() => {
     },
     perdipine: {
       name: "Nikardipin (Perdipine)", page: 11,
-      stock: [{ mg: 10, ml: 10 }], min: 0.5, max: 10, doses: range(20, 0.5)
+      stock: [{ mg: 10, ml: 10 }, { mg: 1, ml: 1 }], min: 0.5, max: 10, doses: range(20, 0.5)
     },
     ntg: {
       name: "Nitrogliserin (NTG)", page: 12, undiluted: true,
