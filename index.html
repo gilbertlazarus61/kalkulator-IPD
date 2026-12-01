@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b31">
+  <title>Kalkulator Drip Obat</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="drip.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell heading">
+      <p class="section-label">PPDS IPD · Infus intravena</p>
+      <h1>Kalkulator drip obat</h1>
+      <p>Pilih sediaan dan masukkan dosis yang diresepkan untuk menghitung laju infus.</p>
+    </div>
+  </header>
+  <main class="shell">
+    <div class="dashboard">
+      <section class="card input-card" aria-labelledby="input-title">
+        <div class="card-header">
+          <h2 id="input-title">Parameter infus</h2>
+          <button id="reset" type="button">Reset</button>
+        </div>
+        <form id="calculator" novalidate>
+          <div class="field wide">
+            <label for="drug">Obat</label>
+            <select id="drug"></select>
+          </div>
+          <div class="field">
+            <label for="stock">Sediaan</label>
+            <select id="stock"></select>
+          </div>
+          <div class="field">
+            <label for="count">Jumlah ampul / vial</label>
+            <input id="count" type="number" inputmode="numeric" min="1" step="1" value="1" required>
+          </div>
+          <div class="field wide">
+            <label for="volume" id="volume-label">Volume akhir pengenceran</label>
+            <select id="volume" aria-describedby="volume-note">
+              <option value="10">10 cc</option>
+              <option value="25">25 cc</option>
+              <option value="50" selected>50 cc</option>
+              <option value="100">100 cc</option>
+            </select>
+            <output id="undiluted-volume" aria-labelledby="volume-label" hidden></output>
+            <small id="volume-note"></small>
+          </div>
+          <div class="field">
+            <label for="dose">Dosis <span class="unit" id="dose-unit"></span></label>
+            <input id="dose" inputmode="decimal" placeholder="Masukkan dosis" list="reference-doses" aria-describedby="dose-note" required>
+            <datalist id="reference-doses"></datalist>
+            <small id="dose-note"></small>
+          </div>
+          <div class="field" id="weight-field">
+            <label for="weight">Berat badan <span class="unit">kg</span></label>
+            <input id="weight" inputmode="decimal" placeholder="Masukkan BB" required>
+          </div>
+          <div class="field wide product-check" id="ntg-field" hidden>
+            <label>
+              <input id="ntg-confirmed" type="checkbox" aria-describedby="ntg-note">
+              Etiket produk 1 mg/mL dan protokol setempat mengizinkan infus tanpa pengenceran.
+            </label>
+            <small id="ntg-note">Persyaratan pengenceran bergantung pada produk. <a href="https://www.hug.ch/pharmacie/recommandations/document/nitroglyce_imc" target="_blank" rel="noopener">Panduan HUG</a></small>
+          </div>
+        </form>
+      </section>
+      <section class="card result-card" aria-labelledby="result-title">
+        <h2 id="result-title">Kecepatan infus</h2>
+        <div class="result-values" aria-live="polite" aria-atomic="true">
+          <div class="main-value">
+            <output id="rate-hour" aria-label="Laju dalam cc per jam">—</output>
+            <span>cc/jam · Syringe pump</span>
+          </div>
+        </div>
+        <p id="status" role="status">Masukkan dosis dan berat badan.</p>
+        <p class="alert" id="nicardipine-alert" role="status" hidden>Hasil ini untuk pencocokan tabel. Dosis melampaui 15 mg/jam, batas pada rujukan dewasa yang ditautkan. Verifikasi order dan protokol sebelum digunakan. <a href="https://www.kemkes.go.id/app_asset/file_content_download/17012246726566a0e07ff362.57895885.pdf#page=65" target="_blank" rel="noopener">PNPK Kemenkes</a></p>
+        <dl class="details">
+          <div><dt>Total obat</dt><dd id="total">—</dd></div>
+          <div><dt>Volume obat</dt><dd id="stock-volume">—</dd></div>
+          <div><dt>Volume pelarut</dt><dd id="diluent">—</dd></div>
+          <div><dt>Konsentrasi akhir</dt><dd id="concentration">—</dd></div>
+          <div><dt>Dosis absolut</dt><dd id="absolute-dose">—</dd></div>
+        </dl>
+        <p class="safety-note">Cocokkan sediaan, konsentrasi, pengenceran, dosis, dan satuan pompa dengan order serta protokol setempat.</p>
+      </section>
+    </div>
+    <section class="card source-card" aria-labelledby="source-title">
+      <div class="source-heading">
+        <h2 id="source-title">Tabel rujukan</h2>
+        <span class="page" id="source-page"></span>
+      </div>
+      <p id="source-preparation"></p>
+      <p>Sumber gambar <cite>Panduan Kompail Resep</cite>, bagian Dosis Obat Kritis.</p>
+      <p>Angka laju pada tabel menggunakan <strong>cc/jam</strong>. Kalkulator menggunakan satuan yang sama untuk syringe pump.</p>
+      <details>
+        <summary>Lihat gambar tabel sumber</summary>
+        <figure>
+          <img id="source-image" alt="" loading="lazy" hidden>
+          <figcaption><a id="source-link" target="_blank" rel="noopener">Buka gambar asli</a></figcaption>
+        </figure>
+      </details>
+      <details>
+        <summary>Lihat tabel hitung dan rumus</summary>
+        <div class="table-scroll" tabindex="0" role="region" aria-label="Tabel perbandingan laju infus">
+          <table id="reference-table"></table>
+        </div>
+        <p class="formula">Konsentrasi (mcg/cc) = total obat (mg) × 1.000 ÷ volume akhir (cc). Laju (cc/jam) = dosis absolut (mcg/menit) × 60 ÷ konsentrasi (mcg/cc). Untuk dosis berbasis berat badan, kalikan dosis dengan berat badan terlebih dahulu.</p>
+      </details>
+    </section>
+  </main>
+</body>
+</html>
