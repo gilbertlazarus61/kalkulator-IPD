@@ -118,7 +118,7 @@ function selectDrug() {
   const id = drugField.value;
   const drug = drugs[id];
   stockField.replaceChildren(...drug.stock.map(({ mg, ml }, index) =>
-    new Option(`${number(mg / ml)} mg/mL · ${number(mg)} mg/${number(ml)} mL per ampul atau vial`, index)));
+    new Option(`${number(mg)} mg/${number(ml)} mL`, index)));
   countField.value = "1";
   volumeField.value = "50";
   doseField.value = number(drug.min);

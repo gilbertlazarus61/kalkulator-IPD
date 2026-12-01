@@ -8,7 +8,7 @@ const Drip = (() => {
   const drugs = {
     vascon: {
       name: "Norepinefrin (Vascon)", page: 10,
-      stock: [{ mg: 4, ml: 4 }, { mg: 1, ml: 1 }], min: 0.01, max: 0.5,
+      stock: [{ mg: 4, ml: 4 }], min: 0.01, max: 0.5,
       doses: [...range(10, 0.01), ...range(8, 0.05, 0.15)]
     },
     dobu: {
