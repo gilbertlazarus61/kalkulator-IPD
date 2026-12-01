@@ -90,7 +90,11 @@ function update() {
     message = "Konfirmasi etiket NTG dan protokol untuk menghitung laju tanpa pengenceran.";
   }
   if (!message && (!dosePresent || (!drug.undiluted && !weightPresent))) {
-    message = drug.undiluted ? "Masukkan dosis." : "Masukkan dosis dan berat badan.";
+    if (!dosePresent && !drug.undiluted && !weightPresent) {
+      message = "Masukkan dosis dan berat badan.";
+    } else {
+      message = dosePresent ? "Masukkan berat badan." : "Masukkan dosis.";
+    }
   }
 
   const result = message ? null : rate(drug, prepared.concentration, dose, weight);
@@ -114,10 +118,10 @@ function selectDrug() {
   const id = drugField.value;
   const drug = drugs[id];
   stockField.replaceChildren(...drug.stock.map(({ mg, ml }, index) =>
-    new Option(`${number(mg)} mg / ${number(ml)} mL (${number(mg / ml)} mg/mL)`, index)));
+    new Option(`${number(mg / ml)} mg/mL · ${number(mg)} mg/${number(ml)} mL per ampul atau vial`, index)));
   countField.value = "1";
   volumeField.value = "50";
-  doseField.value = "";
+  doseField.value = number(drug.min);
   ntgConfirmed.checked = false;
   const undiluted = Boolean(drug.undiluted);
   volumeField.hidden = volumeField.disabled = undiluted;
