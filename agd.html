@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#102b31">
   <title>Analisis AGD · Kalkulator IPD</title>
-  <link rel="stylesheet" href="styles.css?v=4">
-  <script defer src="agd.js?v=1"></script>
-  <script defer src="agd-ui.js?v=1"></script>
+  <link rel="stylesheet" href="styles.css?v=5">
+  <script defer src="agd.js?v=2"></script>
+  <script defer src="agd-ui.js?v=2"></script>
 </head>
 <body>
   <header class="masthead">
@@ -26,29 +26,30 @@
       <section class="card agd-input" aria-labelledby="agd-input-title">
         <h2 id="agd-input-title">Hasil pemeriksaan</h2>
         <form id="agd-form">
-          <div class="field">
-            <label for="ph">pH arteri</label>
-            <input id="ph" inputmode="decimal" placeholder="7,40" required aria-describedby="ph-ref">
-            <small id="ph-ref">7,35–7,45</small>
+          <div class="agd-core wide">
+            <div class="field">
+              <label for="ph">pH arteri</label>
+              <input id="ph" inputmode="decimal" placeholder="7,40" required aria-describedby="ph-ref">
+              <small id="ph-ref">7,35–7,45</small>
+            </div>
+            <div class="field">
+              <label for="paco2">PaCO₂</label>
+              <input id="paco2" inputmode="decimal" placeholder="40" required aria-describedby="paco2-ref">
+              <small id="paco2-ref">35–45 mmHg</small>
+            </div>
+            <div class="field">
+              <label for="hco3">HCO₃⁻ aktual</label>
+              <input id="hco3" inputmode="decimal" placeholder="24" required aria-describedby="hco3-ref">
+              <small id="hco3-ref">22–28 mmol/L</small>
+            </div>
           </div>
-          <div class="field">
-            <label for="paco2">PaCO₂ <span class="unit">mmHg</span></label>
-            <input id="paco2" inputmode="decimal" placeholder="40" required aria-describedby="paco2-ref">
-            <small id="paco2-ref">35–45 mmHg</small>
-          </div>
-          <div class="field">
-            <label for="hco3">HCO₃⁻ <span class="unit">mmol/L</span></label>
-            <input id="hco3" inputmode="decimal" placeholder="24" required aria-describedby="hco3-ref">
-            <small id="hco3-ref">22–28 mmol/L · bikarbonat aktual AGD</small>
-          </div>
-          <div class="field">
-            <label for="course">Durasi proses respiratorik</label>
+          <div class="field wide">
+            <label for="course">Durasi gangguan respiratorik</label>
             <select id="course">
               <option value="unknown">Belum diketahui</option>
               <option value="acute">Akut</option>
               <option value="chronic">Kronik</option>
             </select>
-            <small>Gunakan riwayat dan AGD terdahulu.</small>
           </div>
           <fieldset class="wide agd-optional">
             <legend>Untuk anion gap <span class="unit">opsional</span></legend>
@@ -98,12 +99,14 @@
         </section>
         <section class="card" id="agd-results" hidden aria-labelledby="agd-result-title">
           <h2 id="agd-result-title" tabindex="-1">Hasil analisis</h2>
-          <ol class="agd-steps">
-            <li><h3>Analisis pH dan proses asam–basa</h3><div id="step-pattern"></div></li>
-            <li><h3>Kompensasi yang diharapkan</h3><div id="step-compensation"></div></li>
-            <li><h3>Anion gap</h3><div id="step-gap"></div></li>
-            <li><h3>Interpretasi dan kemungkinan penyebab</h3><div id="step-summary"></div></li>
-          </ol>
+          <p id="agd-ph-warning" class="agd-warning" role="status" hidden></p>
+          <div id="step-summary" class="agd-summary"></div>
+          <div id="step-pattern" class="agd-note"></div>
+          <div class="agd-steps">
+            <section><h3>Kompensasi</h3><div id="step-compensation"></div></section>
+            <section><h3>Anion gap</h3><div id="step-gap"></div></section>
+            <section id="agd-causes" hidden><h3>Kemungkinan penyebab</h3><div id="step-causes"></div></section>
+          </div>
         </section>
         <section class="card" aria-labelledby="nomogram-title">
           <h2 id="nomogram-title">Nomogram asam–basa</h2>

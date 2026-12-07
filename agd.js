@@ -66,8 +66,6 @@ const Agd = (() => {
     const inconsistent = Math.abs(values.ph - calculatedPh) > 0.05 + 1e-9;
     const result = { states, calculatedPh, inconsistent, candidates: [], mode: "normal", codes: [] };
 
-    if (inconsistent) return { ...result, mode: "inconsistent" };
-
     if (bicarbonateSide && co2Side === -bicarbonateSide) {
       const codes = bicarbonateSide < 0 ? ["ma", "ra"] : ["mk", "rk"];
       return { ...result, mode: "direct-mixed", codes, candidates: codes.map(code => assess(code, values)) };

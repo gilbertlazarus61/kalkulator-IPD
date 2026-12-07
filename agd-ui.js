@@ -1,14 +1,13 @@
 "use strict";
 
 (() => {
-  const { normal, baseline, rules, tolerance, parseDecimal, arterialPh, prediction, pattern, anionGap, compare } = Agd;
+  const { normal, baseline, rules, parseDecimal, arterialPh, prediction, pattern, anionGap, compare } = Agd;
   const el = id => document.getElementById(id);
   const form = el("agd-form");
   const results = el("agd-results");
   const number = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 3, useGrouping: false });
   const fmt = value => number.format(Math.abs(value) < 1e-9 ? 0 : value).replace("-", "−");
   const signed = value => (value >= 1e-9 ? "+" : "") + fmt(value);
-  const term = value => value < 0 ? "− " + fmt(-value) : "+ " + fmt(value);
   const labels = { ph: "pH", paco2: "PaCO₂", hco3: "HCO₃⁻" };
   const units = { ph: "", paco2: " mmHg", hco3: " mmol/L" };
   const courseLabels = { acute: "akut", chronic: "kronik" };
@@ -29,103 +28,53 @@
     return node("strong", rule.name, "agd-" + rule.tone);
   }
 
-  function listPatterns(parent, codes, lead) {
-    if (!codes.length) return;
-    const entry = node("p", lead + " ");
-    codes.forEach((code, index) => {
-      if (index) entry.append(" + ");
-      entry.append(named(code));
-    });
-    entry.append(".");
-    parent.append(entry);
-  }
-
   function renderPattern(data, result) {
+    const warning = el("agd-ph-warning");
+    warning.hidden = !result.inconsistent;
+    warning.textContent = result.inconsistent ?
+      "pH terukur " + fmt(data.ph) + " berbeda dari pH hitung " + fmt(result.calculatedPh) +
+      " (selisih " + fmt(Math.abs(data.ph - result.calculatedPh)) +
+      "). Hasil di bawah memakai pH terukur. Verifikasi data sebelum digunakan." : "";
+
+    const phStatus = { "-1": "asidemia", 0: "dalam acuan", 1: "alkalemia" };
+    const direction = { "-1": " ↓", 0: "", 1: " ↑" };
     const panel = el("step-pattern");
-    panel.replaceChildren();
-    const statuses = { "-1": "di bawah acuan", 0: "dalam acuan", 1: "di atas acuan" };
-    const canRead = { "-1": "asidemia", 0: "dalam rentang acuan", 1: "alkalemia" };
-    const list = node("ul");
-    for (const key of ["ph", "paco2", "hco3"]) {
-      const range = normal[key].map(fmt).join("–");
-      const status = key === "ph" ? canRead[result.states[key]] : statuses[result.states[key]];
-      list.append(node("li", labels[key] + " " + fmt(data[key]) + units[key] + " · " + status + " (acuan " + range + ")."));
-    }
-    panel.append(list);
-    line(panel, "Cek konsistensi: pH hitung = 6,10 + log₁₀[" + fmt(data.hco3) + " ÷ (0,03 × " +
-      fmt(data.paco2) + ")] = " + fmt(result.calculatedPh) + ". Selisih absolut dengan pH terukur " +
-      fmt(Math.abs(data.ph - result.calculatedPh)) + ".", "agd-equation");
-
-    const explanations = {
-      "direct-mixed": result.states.hco3 < 0 ?
-        "HCO₃⁻ rendah dan PaCO₂ tinggi sama-sama menurunkan pH. Kompensasi terhadap salah satunya akan bergerak ke arah sebaliknya." :
-        "HCO₃⁻ tinggi dan PaCO₂ rendah sama-sama menaikkan pH. Kompensasi terhadap salah satunya akan bergerak ke arah sebaliknya.",
-      "normal-ph": "pH berada dalam rentang acuan. Perubahan PaCO₂ atau HCO₃⁻ masih dapat mencerminkan kompensasi atau gangguan campuran.",
-      "near-limit": "Arah perubahan terhadap titik acuan sesuai dengan pH, tetapi parameter penentu masih dalam rentang acuan. Pola ini perlu konfirmasi.",
-      normal: "Ketiga parameter berada dalam rentang acuan yang digunakan.",
-      undetermined: "Arah parameter terhadap titik acuan belum cukup untuk menetapkan proses primer."
-    };
-
-    if (result.inconsistent) {
-      line(panel, "Selisih pH >0,05. Verifikasi satuan, sampel, dan HCO₃⁻ aktual, lalu ulangi analisis. Interpretasi pola dan kompensasi ditahan.", "agd-warning");
-      return;
-    }
-    if (explanations[result.mode]) line(panel, explanations[result.mode]);
-    if (result.mode === "normal-ph" && result.codes.length > 1) {
-      const entry = node("p", "Pola yang dibandingkan ");
-      entry.append(named(result.codes[0]), " atau ", named(result.codes[1]), ".");
-      panel.append(entry);
-    } else {
-      const lead = { "direct-mixed": "Pola campuran", primary: "Pola primer", "near-limit": "Kemungkinan pola", "normal-ph": "Pola yang diuji" };
-      listPatterns(panel, result.codes, lead[result.mode]);
-    }
+    panel.textContent = "pH " + fmt(data.ph) + " (" + phStatus[result.states.ph] + ") · PaCO₂ " +
+      fmt(data.paco2) + units.paco2 + direction[result.states.paco2] + " · HCO₃⁻ " +
+      fmt(data.hco3) + units.hco3 + direction[result.states.hco3];
   }
 
   function renderCompensation(data, result) {
     const panel = el("step-compensation");
     panel.replaceChildren();
     if (!result.candidates.length) {
-      line(panel, result.inconsistent ? "Tersedia setelah data AGD diverifikasi." : "Belum ada proses primer teridentifikasi untuk diuji.");
+      line(panel, "Belum ada proses primer untuk diuji.");
       return;
     }
-    line(panel, "Titik acuan Δ adalah HCO₃⁻ 24 mmol/L dan PaCO₂ 40 mmHg. Δ = nilai terukur − titik acuan. Delta negatif menurunkan nilai prediksi.");
+
     for (const candidate of result.candidates) {
-      const heading = node("p");
-      heading.append(named(candidate.code));
-      panel.append(heading);
-      for (const row of candidate.predictions) {
-        const { target, primary, course, slope, delta, expected, lower, upper, status, additional, difference } = row;
-        const targetLabel = labels[target];
-        const selected = !course || data.course === "unknown" || data.course === course;
-        if (course) {
-          const label = node("p");
-          const context = data.course === "unknown" ? "" : selected ? " · pilihan klinis" : " · pembanding";
-          label.append(node("strong", courseLabels[course] + context));
-          panel.append(label);
-        }
-        line(panel, "Δ" + labels[primary] + " = " + fmt(data[primary]) + " − " + fmt(baseline[primary]) +
-          " = " + signed(delta) + units[primary] + ".", "agd-equation");
-        line(panel, targetLabel + " prediksi = " + fmt(baseline[target]) + " + " + fmt(slope) +
-          " × (" + signed(delta) + ") = " + fmt(expected) + units[target] + ".", "agd-equation");
-        line(panel, targetLabel + " terukur " + fmt(data[target]) + units[target] + " · selisih terukur − prediksi " +
-          signed(difference) + units[target] + " · rentang praktis " + fmt(lower) + "–" + fmt(upper) +
-          units[target] + " (±" + tolerance + ").");
-        if (candidate.code === "mk" && data.paco2 > 55) {
-          line(panel, "PaCO₂ >55 mmHg juga melebihi nilai yang biasanya dicapai oleh kompensasi alkalosis metabolik saja.");
-        }
-        const detail = node("p");
+      const rows = candidate.predictions.filter(row => !row.course ||
+        data.course === "unknown" || row.course === data.course);
+      const [{ primary }] = rows;
+      const intro = node("p");
+      if (result.candidates.length > 1) intro.append(named(candidate.code), " · ");
+      intro.append("Δ" + labels[primary] + " = " + fmt(data[primary]) + " − " +
+        fmt(baseline[primary]) + " = " + signed(rows[0].delta) + units[primary]);
+      panel.append(intro);
+
+      for (const { target, course, slope, delta, expected, lower, upper, status, additional } of rows) {
+        const prefix = course ? courseLabels[course][0].toUpperCase() + courseLabels[course].slice(1) + " · " : "";
+        line(panel, prefix + labels[target] + " prediksi = " + fmt(baseline[target]) + " + " + fmt(slope) +
+          " × (" + signed(delta) + ") = " + fmt(expected) + units[target], "agd-equation");
+        const range = fmt(lower) + "–" + fmt(upper);
+        const note = node("p", "Terukur " + fmt(data[target]) + units[target] + " · kisaran " + range + units[target]);
         if (!status) {
-          detail.append("Sesuai kisaran kompensasi yang diperkirakan.");
+          note.append(" · sesuai");
         } else {
-          const limited = candidate.code === "mk" && data.paco2 > 55;
-          const prefix = limited ? "PaCO₂ melampaui batas kompensasi yang lazim. Pertimbangkan " :
-            "Di " + (status > 0 ? "atas" : "bawah") + " kisaran yang diharapkan. Pertimbangkan ";
-          detail.append(prefix, named(additional), " tambahan.");
+          const aboveLimit = candidate.code === "mk" && data.paco2 > 55;
+          note.append(aboveLimit ? " · PaCO₂ >55, curiga " : " · curiga ", named(additional), " tambahan");
         }
-        panel.append(detail);
-      }
-      if (candidate.predictions.length > 1 && data.course === "unknown") {
-        line(panel, "Perbandingan akut dan kronik membantu membaca pola. Durasi ditetapkan dari riwayat atau pemeriksaan terdahulu.");
+        panel.append(note);
       }
     }
   }
@@ -134,98 +83,106 @@
     const panel = el("step-gap");
     panel.replaceChildren();
     if (!gap) {
-      line(panel, "Masukkan natrium dan klorida untuk menghitung anion gap (AG).");
+      line(panel, "Perlu Na⁺ dan Cl⁻.");
       return;
     }
     const source = data.serum === null ? "HCO₃⁻ AGD" : "total CO₂ serum";
-    line(panel, "AG tanpa kalium = Na⁺ − (Cl⁻ + " + source + ") = " +
-      fmt(data.na) + " − (" + fmt(data.cl) + " + " + fmt(gap.bicarbonate) + ") = " + fmt(gap.raw) + " mmol/L.", "agd-equation");
-    if (gap.adjusted === null) {
-      line(panel, "Albumin belum diisi. Hipoalbuminemia dapat menyamarkan kenaikan AG.");
-    } else {
-      line(panel, "AG terkoreksi = AG + 2,5 × (4,0 − albumin) = " + fmt(gap.raw) + " + 2,5 × (4,0 − " +
-        fmt(data.albumin) + ") = " + fmt(gap.raw) + " " + term(gap.correction) + " = " +
-        fmt(gap.adjusted) + " mmol/L.", "agd-equation");
+    line(panel, "AG = Na⁺ − (Cl⁻ + " + source + ") = " +
+      fmt(data.na) + " − (" + fmt(data.cl) + " + " + fmt(gap.bicarbonate) + ") = " +
+      fmt(gap.raw) + " mmol/L", "agd-equation");
+    if (gap.adjusted !== null) {
+      const correction = fmt(gap.raw) + " + 2,5 × (4 − " + fmt(data.albumin) + ")";
+      line(panel, "AG koreksi albumin = " + correction +
+        " = " + fmt(gap.adjusted) + " mmol/L", "agd-equation");
     }
-    const status = { "-1": "di bawah", 0: "dalam", 1: "di atas" };
-    line(panel, "AG " + (gap.adjusted === null ? "terukur" : "terkoreksi") + " " + status[gap.status] + " acuan " +
-      fmt(data.agLow) + "–" + fmt(data.agHigh) + " mmol/L.");
-    if (data.serum === null) line(panel, "Jika elektrolit dan AGD diambil berbeda waktu, interpretasikan AG dengan hati-hati.", "agd-note");
+    const status = { "-1": "rendah", 0: "dalam acuan", 1: "tinggi" };
+    const context = gap.adjusted === null ? " · albumin belum diisi" : "";
+    line(panel, "AG " + status[gap.status] + " (acuan " + fmt(data.agLow) + "–" + fmt(data.agHigh) + " mmol/L)" + context + ".");
+
     if (gap.delta !== null) {
-      line(panel, "ΔAG = AG yang digunakan − batas atas AG = " + fmt(gap.effective) + " − " +
-        fmt(data.agHigh) + " = " + signed(gap.delta) + " mmol/L.", "agd-equation");
-      line(panel, source + " + ΔAG = " + fmt(gap.bicarbonate) + " + " + fmt(gap.delta) + " = " +
-        fmt(gap.correctedBicarbonate) + " mmol/L.", "agd-equation");
-      const bicarbonateStatus = compare(gap.correctedBicarbonate, ...normal.hco3);
-      const insights = {
-        "-1": "Nilai di bawah 22 dapat mendukung asidosis metabolik tambahan dengan AG normal.",
-        0: "Nilai berada dalam acuan 22–28.",
-        1: "Nilai di atas 28 dapat mencerminkan alkalosis metabolik tambahan atau HCO₃⁻ basal yang meningkat, misalnya pada hiperkapnia kronik."
+      const details = node("details");
+      details.append(node("summary", "Lihat ΔAG"));
+      line(details, "ΔAG = " + fmt(gap.effective) + " − " + fmt(data.agHigh) + " = " + signed(gap.delta) + " mmol/L");
+      line(details, source + " + ΔAG = " + fmt(gap.bicarbonate) + " + " + fmt(gap.delta) + " = " +
+        fmt(gap.correctedBicarbonate) + " mmol/L", "agd-equation");
+      const insight = {
+        "-1": "Pertimbangkan asidosis metabolik tambahan dengan AG normal.",
+        0: "Dalam acuan HCO₃⁻ 22–28 mmol/L.",
+        1: "Pertimbangkan alkalosis metabolik tambahan atau HCO₃⁻ basal tinggi."
       };
-      line(panel, insights[bicarbonateStatus] + " Perbandingan delta ini bersifat perkiraan.");
+      line(details, insight[compare(gap.correctedBicarbonate, ...normal.hco3)]);
+      panel.append(details);
     }
   }
 
-  function renderSummary(data, result, gap) {
+  function renderSummary(result, gap) {
     const panel = el("step-summary");
+    const causesPanel = el("step-causes");
     panel.replaceChildren();
+    causesPanel.replaceChildren();
+
     let codes = [];
+    let lead = "";
+    let qualifier = "";
     if (result.mode === "direct-mixed") {
       codes = result.codes;
-      listPatterns(panel, codes, "Pola campuran");
+      lead = "Gangguan campuran";
     } else if (result.mode === "primary") {
       const [candidate] = result.candidates;
       codes = candidate.extra ? [candidate.code, candidate.extra] : [candidate.code];
-      if (candidate.extra) listPatterns(panel, codes, "Pola mengarah ke gangguan campuran");
-      else {
-        const lead = candidate.fitsAll ? "Sesuai dengan kompensasi yang diperkirakan pada" :
-          candidate.fits ? "Sesuai dengan salah satu skenario kompensasi pada" : "Kompensasi belum dapat dipastikan pada";
-        listPatterns(panel, codes, lead);
-      }
+      if (candidate.extra) lead = "Curiga gangguan campuran";
+      else if (candidate.fitsAll) qualifier = "kompensasi sesuai";
+      else if (!candidate.fits) qualifier = "kompensasi belum jelas";
+      else qualifier = "sesuai salah satu pola kompensasi";
     } else if (result.mode === "normal-ph") {
       const matching = result.candidates.filter(candidate => candidate.fits);
       if (matching.length === 1) {
         codes = [matching[0].code];
-        listPatterns(panel, codes, "Dengan pH dalam acuan, pola dapat sesuai dengan kompensasi pada");
+        lead = "Kemungkinan";
+        qualifier = "pola terkompensasi";
       } else if (result.candidates.length === 1 && result.candidates[0].extra) {
         const [{ code, extra }] = result.candidates;
         codes = [code, extra];
-        listPatterns(panel, codes, "Dengan pH dalam acuan, selisih dari prediksi mengarah ke kemungkinan gangguan campuran");
+        lead = "Curiga gangguan campuran";
       } else {
-        line(panel, "Dengan pH dalam acuan, pola dapat mencerminkan gangguan yang terkompensasi atau dua proses bersamaan. Tentukan proses primer dari riwayat dan AGD serial.");
+        line(panel, "Pola primer belum pasti dengan pH dalam acuan.");
       }
     } else if (result.mode === "near-limit") {
       codes = result.codes;
-      line(panel, "Arah perubahan terhadap titik acuan memberi petunjuk awal. Nilainya dekat batas, sehingga klasifikasi perlu dikonfirmasi sebelum disimpulkan.");
-    } else if (result.mode === "normal") {
-      line(panel, "pH, PaCO₂, dan HCO₃⁻ dalam rentang acuan yang digunakan.");
+      lead = "Kemungkinan";
+      qualifier = "nilai dekat batas acuan";
     } else {
-      line(panel, "Pola asam–basa belum dapat disimpulkan dari data ini.");
+      line(panel, result.mode === "normal" ? "Ketiga parameter AGD dalam acuan." : "Pola primer belum dapat ditentukan.");
+    }
+
+    if (codes.length) {
+      const entry = node("p", lead ? lead + " · " : "");
+      codes.forEach((code, index) => {
+        if (index) entry.append(result.mode === "near-limit" ? " atau " : " + ");
+        entry.append(named(code));
+      });
+      if (qualifier) entry.append(" · " + qualifier);
+      panel.append(entry);
     }
 
     if (gap?.status === 1 && !codes.includes("ma")) {
-      line(panel, "AG meningkat. Pertimbangkan akumulasi anion tak terukur atau asidosis metabolik yang tersamar oleh proses lain. Korelasikan dengan laktat, keton, fungsi ginjal, dan konteks klinis.");
+      line(panel, "AG tinggi · pertimbangkan asidosis metabolik tersamar.");
     }
 
     const causes = {
-      ma: gap?.status === 1 ?
-        "Asidosis laktat (misalnya hipoperfusi/sepsis), ketoasidosis, gagal ginjal, atau pajanan salisilat, metanol, dan etilen glikol." :
-        gap?.status === 0 ?
-          "Diare atau kehilangan bikarbonat gastrointestinal, asidosis tubulus ginjal, atau pemberian NaCl 0,9% dalam jumlah besar. AG dalam acuan masih dapat ditemukan pada hiperlaktatemia." :
-          "Kehilangan bikarbonat, peningkatan produksi asam, penurunan ekskresi asam ginjal, atau toksin. Gunakan AG serta konteks klinis untuk mempersempit kemungkinan.",
-      mk: "Muntah atau aspirasi lambung, diuretik, defisit klorida atau kalium, kelebihan mineralokortikoid, atau keadaan pascahiperkapnia.",
-      ra: "Hipoventilasi karena eksaserbasi PPOK, opioid atau sedatif, gangguan neuromuskular, atau sindrom hipoventilasi obesitas.",
-      rk: "Hiperventilasi karena hipoksemia, emboli paru, sepsis, nyeri, kehamilan, salisilat, atau ventilasi mekanik berlebih."
+      ma: gap?.status === 1 ? "Laktat, ketoasidosis, gagal ginjal, atau toksin." :
+        gap?.status === 0 ? "Diare, asidosis tubulus ginjal, atau beban NaCl 0,9%." :
+          "Laktat, ketoasidosis, gagal ginjal, atau kehilangan bikarbonat.",
+      mk: "Muntah atau aspirasi lambung, diuretik, defisit kalium/klorida, atau kelebihan mineralokortikoid.",
+      ra: "Hipoventilasi pada PPOK, efek opioid/sedatif, atau gangguan neuromuskular.",
+      rk: "Hipoksemia, emboli paru, sepsis, nyeri, salisilat, atau ventilasi berlebih."
     };
-    if (codes.length) {
-      line(panel, "Kemungkinan penyebab berdasarkan pola");
-      const list = node("ul");
-      for (const code of codes) {
-        const item = node("li");
-        item.append(named(code), " · " + causes[code]);
-        list.append(item);
-      }
-      panel.append(list);
+    el("agd-causes").hidden = !codes.length;
+    for (const code of codes) {
+      const entry = node("p");
+      if (codes.length > 1) entry.append(named(code), " · ");
+      entry.append(causes[code]);
+      causesPanel.append(entry);
     }
   }
 
@@ -244,7 +201,7 @@
     return element;
   }
 
-  function drawChart(data = null, inconsistent = false) {
+  function drawChart(data = null) {
     const chart = el("agd-chart");
     chart.replaceChildren();
     const left = 53, right = 480, top = 22, bottom = 313;
@@ -318,7 +275,6 @@
       const pointX = x(data.ph);
       const pointY = y(data.hco3);
       svg(chart, "circle", { cx: pointX, cy: pointY, r: 7, fill: "#182e35", stroke: "#fff", "stroke-width": 2.5 });
-      if (inconsistent) caption.append(node("p", "Titik memakai pH dan HCO₃⁻ yang dimasukkan. Cek konsistensi dengan PaCO₂ terukur.", "agd-warning"));
     }
     const key = node("ul", null, "agd-key");
     for (const [code, index, color, dashed] of curves) {
@@ -396,8 +352,8 @@
     renderPattern(data, result);
     renderCompensation(data, result);
     renderGap(data, gap);
-    renderSummary(data, result, gap);
-    drawChart(data, result.inconsistent);
+    renderSummary(result, gap);
+    drawChart(data);
     el("agd-empty").hidden = true;
     results.hidden = false;
     el("agd-result-title").focus();
