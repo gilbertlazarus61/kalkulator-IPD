@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b31">
+  <title>Analisis AGD · Kalkulator IPD</title>
+  <link rel="stylesheet" href="styles.css?v=4">
+  <script defer src="agd.js?v=1"></script>
+  <script defer src="agd-ui.js?v=1"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell heading">
+      <p class="section-label">Kalkulator IPD</p>
+      <h1>Analisis AGD</h1>
+      <p>Interpretasikan pola asam–basa arteri dan telusuri langkah hitungnya.</p>
+    </div>
+    <nav class="shell menu" aria-label="Menu kalkulator">
+      <a href="./">Drip Obat</a>
+      <a href="agd.html" aria-current="page">Analisis AGD</a>
+    </nav>
+  </header>
+  <main class="shell">
+    <div class="agd-grid">
+      <section class="card agd-input" aria-labelledby="agd-input-title">
+        <h2 id="agd-input-title">Hasil pemeriksaan</h2>
+        <form id="agd-form">
+          <div class="field">
+            <label for="ph">pH arteri</label>
+            <input id="ph" inputmode="decimal" placeholder="7,40" required aria-describedby="ph-ref">
+            <small id="ph-ref">7,35–7,45</small>
+          </div>
+          <div class="field">
+            <label for="paco2">PaCO₂ <span class="unit">mmHg</span></label>
+            <input id="paco2" inputmode="decimal" placeholder="40" required aria-describedby="paco2-ref">
+            <small id="paco2-ref">35–45 mmHg</small>
+          </div>
+          <div class="field">
+            <label for="hco3">HCO₃⁻ <span class="unit">mmol/L</span></label>
+            <input id="hco3" inputmode="decimal" placeholder="24" required aria-describedby="hco3-ref">
+            <small id="hco3-ref">22–28 mmol/L · bikarbonat aktual AGD</small>
+          </div>
+          <div class="field">
+            <label for="course">Durasi proses respiratorik</label>
+            <select id="course">
+              <option value="unknown">Belum diketahui</option>
+              <option value="acute">Akut</option>
+              <option value="chronic">Kronik</option>
+            </select>
+            <small>Gunakan riwayat dan AGD terdahulu.</small>
+          </div>
+          <fieldset class="wide agd-optional">
+            <legend>Untuk anion gap <span class="unit">opsional</span></legend>
+            <div class="agd-fields">
+              <div class="field">
+                <label for="na">Natrium <span class="unit">mmol/L</span></label>
+                <input id="na" inputmode="decimal" placeholder="140">
+              </div>
+              <div class="field">
+                <label for="cl">Klorida <span class="unit">mmol/L</span></label>
+                <input id="cl" inputmode="decimal" placeholder="104">
+              </div>
+              <div class="field">
+                <label for="albumin">Albumin <span class="unit">g/dL</span></label>
+                <input id="albumin" inputmode="decimal" placeholder="4,0">
+              </div>
+              <div class="field">
+                <label for="serum">Total CO₂ serum <span class="unit">mmol/L</span></label>
+                <input id="serum" inputmode="decimal" aria-describedby="serum-note">
+                <small id="serum-note">Dari panel elektrolit yang sama. Jika kosong, AG memakai HCO₃⁻ AGD.</small>
+              </div>
+            </div>
+            <details>
+              <summary>Acuan anion gap laboratorium</summary>
+              <div class="agd-fields">
+                <div class="field">
+                  <label for="ag-low">Batas bawah <span class="unit">mmol/L</span></label>
+                  <input id="ag-low" inputmode="decimal" value="8" required>
+                </div>
+                <div class="field">
+                  <label for="ag-high">Batas atas <span class="unit">mmol/L</span></label>
+                  <input id="ag-high" inputmode="decimal" value="12" required>
+                </div>
+              </div>
+            </details>
+          </fieldset>
+          <div class="agd-actions wide">
+            <button class="agd-primary" type="submit">Analisis AGD</button>
+            <button type="reset">Reset</button>
+          </div>
+        </form>
+      </section>
+      <div id="agd-output" class="agd-output">
+        <section class="card" id="agd-empty">
+          <h2>Hasil analisis</h2>
+          <p>Masukkan pH, PaCO₂, dan HCO₃⁻ untuk melihat analisis dan titik pada nomogram.</p>
+        </section>
+        <section class="card" id="agd-results" hidden aria-labelledby="agd-result-title">
+          <h2 id="agd-result-title" tabindex="-1">Hasil analisis</h2>
+          <ol class="agd-steps">
+            <li><h3>Analisis pH dan proses asam–basa</h3><div id="step-pattern"></div></li>
+            <li><h3>Kompensasi yang diharapkan</h3><div id="step-compensation"></div></li>
+            <li><h3>Anion gap</h3><div id="step-gap"></div></li>
+            <li><h3>Interpretasi dan kemungkinan penyebab</h3><div id="step-summary"></div></li>
+          </ol>
+        </section>
+        <section class="card" aria-labelledby="nomogram-title">
+          <h2 id="nomogram-title">Nomogram asam–basa</h2>
+          <figure>
+            <svg id="agd-chart" viewBox="0 0 500 365" role="img" aria-label="Grafik pH arteri, bikarbonat, dan garis iso-PaCO₂"></svg>
+            <figcaption id="agd-chart-note" class="agd-chart-note">Titik hasil akan muncul setelah analisis.</figcaption>
+          </figure>
+          <p class="agd-note">Kurva warna menunjukkan prediksi kompensasi dari rumus di atas. Garis abu-abu menunjukkan PaCO₂ konstan. Area hijau menandai rentang pH dan HCO₃⁻ acuan. Gunakan hasil perhitungan untuk menilai kompensasi.</p>
+        </section>
+        <section class="card agd-references" aria-labelledby="agd-reference-title">
+          <h2 id="agd-reference-title">Metode dan rujukan</h2>
+          <p>Rumus delta mengikuti tabel kompensasi materi kuliah yang diberikan. Untuk perbandingan edukatif, kalkulator memakai toleransi ±2 mmHg atau ±2 mmol/L di sekitar prediksi. Toleransi ini adalah aturan praktis, sehingga nilai di dekat batas perlu dinilai bersama waktu onset, ventilasi, fungsi ginjal, dan AGD serial.</p>
+          <ul>
+            <li><a href="https://pubmed.ncbi.nlm.nih.gov/25295502/">Berend dkk. Pendekatan fisiologis gangguan asam–basa</a></li>
+            <li><a href="https://www.msdmanuals.com/professional/multimedia/table/primary-changes-and-compensations-in-simple-acid-base-disorders">MSD Manual. Perubahan primer dan kompensasi</a></li>
+            <li><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC10874758/">BJA Education. Asidosis metabolik dan anion gap</a></li>
+          </ul>
+          <p class="agd-note">Gunakan konteks klinis untuk menentukan etiologi. Pemeriksaan oksigenasi memerlukan PaO₂ dan FiO₂.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

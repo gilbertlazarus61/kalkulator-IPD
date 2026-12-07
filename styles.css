@@ -77,3 +77,37 @@ td.match { background: #d1f8e7; color: #064d3a; font-weight: 750; outline: 2px s
   .heading { padding-block: 1.5rem 1.8rem; }
   main { padding-top: .85rem; }
 }
+
+.menu { display: flex; flex-wrap: wrap; gap: .45rem; padding-bottom: .7rem; }
+.menu a { color: #d4e6e7; padding: .55rem .85rem; border-radius: .55rem; text-decoration: none; font-weight: 700; }
+.menu a:hover { background: #22464b; }
+.menu a[aria-current] { background: var(--light-teal); color: var(--dark); }
+.agd-grid { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); gap: 1.25rem; align-items: start; }
+.agd-output { display: grid; min-width: 0; gap: 1.25rem; }
+.agd-optional { border: 1px solid var(--border); border-radius: .65rem; padding: .85rem; margin: 0; min-width: 0; }
+.agd-optional legend { font-weight: 650; padding: 0 .3rem; }
+.agd-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+.agd-optional details .agd-fields { margin-top: .75rem; }
+.agd-actions { display: flex; gap: .6rem; }
+.agd-actions button { min-height: 2.8rem; }
+.agd-primary { background: var(--teal); color: white; border-color: var(--teal); }
+.agd-primary:hover { background: #005240; }
+.agd-input input[aria-invalid=true] { border-color: #9a2434; }
+.agd-steps { padding-left: 1.45rem; }
+.agd-steps > li { padding: .85rem 0 .75rem .25rem; border-top: 1px solid var(--border); }
+.agd-steps > li::marker { color: var(--teal); font-weight: 750; }
+.agd-steps h3 { margin: 0 0 .45rem; font-size: 1.05rem; }
+.agd-steps p { margin: .45rem 0; }
+.agd-steps ul { padding-left: 1.15rem; line-height: 1.5; }
+.agd-equation { display: block; white-space: normal; overflow-wrap: anywhere; background: #edf6f4; border-radius: .45rem; padding: .55rem .65rem; margin: .4rem 0; font-variant-numeric: tabular-nums; }
+.agd-acid { color: #a22133; }
+.agd-alkali { color: #124ba2; }
+.agd-note, .agd-chart-note { color: var(--muted); font-size: .9rem; }
+.agd-warning { background: #fff1cf; color: #633e07; padding: .55rem .65rem; border-radius: .45rem; }
+#agd-chart { width: 100%; display: block; overflow: visible; }
+.agd-key { list-style: none; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .35rem .7rem; padding: 0; font-size: .82rem; }
+.agd-key li { display: flex; gap: .4rem; align-items: baseline; }
+.agd-key span { flex: 0 0 1.05rem; border-top: 3px solid; }
+.agd-key .dashed { border-top-style: dashed; }
+.agd-references ul { padding-left: 1.1rem; line-height: 1.6; }
+@media (max-width: 850px) { .agd-grid { grid-template-columns: 1fr; } }
