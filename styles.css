@@ -111,3 +111,11 @@ td.match { background: #d1f8e7; color: #064d3a; font-weight: 750; outline: 2px s
 .agd-key .dashed { border-top-style: dashed; }
 .agd-references ul { padding-left: 1.1rem; line-height: 1.6; }
 @media (max-width: 850px) { .agd-grid { grid-template-columns: 1fr; } }
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  padding-block: 1rem;
+  font-size: .9rem;
+}
+.site-footer p { margin: 0; }
