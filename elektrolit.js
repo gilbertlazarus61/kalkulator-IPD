@@ -5,6 +5,7 @@ const Electrolytes = (() => {
     naLow: ["Pedoman hiponatremia ESE/ERA/ESICM", "https://academic.oup.com/ejendo/article/170/3/G1/6668028"],
     naUpdate: ["Hyponatraemia treatment standard 2024", "https://academic.oup.com/ndt/article/39/10/1583/7713921"],
     naHigh: ["Yun dkk. Hipernatremia pada dewasa", "https://pmc.ncbi.nlm.nih.gov/articles/PMC10175862/"],
+    naGlucose: ["Hillier dkk. Koreksi Na untuk hiperglikemia", "https://pubmed.ncbi.nlm.nih.gov/10225241/"],
     naCalc: ["MDCalc. Sodium Correction Rate", "https://www.mdcalc.com/calc/480/sodium-correction-rate-hyponatremia-hypernatremia"],
     kLow: ["AAFP. Gangguan kalium", "https://www.aafp.org/afp/2023/0100/potassium-disorders-hypokalemia-hyperkalemia"],
     ksr: ["BPOM. KSR 600 mg", "https://registrasiobat.pom.go.id/files/assesment-reports/01741676170.pdf"],
@@ -54,70 +55,119 @@ const Electrolytes = (() => {
   function sodium(d) {
     const n = d.na;
     const hypo = n < 135;
+    const formulas = [];
+    const coefficient = d.glucose >= 400 ? 2.4 : 1.6;
+    const corrected = d.glucose > 100 ? n + coefficient * (d.glucose - 100) / 100 : n;
+    const effectiveOsm = d.glucose == null ? null : 2 * n + d.glucose / 18;
+    const tbw = d.weight && d.tbw ? d.weight * d.tbw : null;
+    if (d.glucose > 100) {
+      formulas.push("Na terkoreksi = " + f(n) + " + " + f(coefficient) + " × (" + f(d.glucose) +
+        " − 100)/100 = " + f(corrected) + " mEq/L. Konvensi materi: 1,6 bila GDS <400; 2,4 bila ≥400 mg/dL.");
+    }
+    if (effectiveOsm !== null) {
+      formulas.push("Osmolalitas efektif estimasi = 2 × " + f(n) + " + " + f(d.glucose) + "/18 = " +
+        f(effectiveOsm) + " mOsm/kg. Ureum tidak dimasukkan.");
+    }
     if (!hypo && n <= 145) {
       const r = normal("na", n, "mEq/L");
-      if (d.glucose > 100) {
-        const corrected = n + 1.6 * (d.glucose - 100) / 100;
-        r.formulas = ["Na terkoreksi glukosa = " + f(n) + " + 1,6 × (" + f(d.glucose) + " − 100)/100 = " + f(corrected) + " mEq/L."];
-        if (corrected > 145) r.alert = "Na terkoreksi tinggi. Tinjau tonisitas dan jalur hiperglikemia.";
-      }
+      r.formulas = formulas;
+      if (corrected > 145) r.alert = "Na terkoreksi " + f(corrected) + " mEq/L. Tinjau hiperglikemia dan status cairan.";
       return r;
     }
     const title = (hypo ? "Hiponatremia" : "Hipernatremia") + " · Na " + f(n) + " mEq/L";
-    const formulas = [];
-    const tbw = d.weight && d.tbw ? d.weight * d.tbw : null;
-    if (d.glucose > 100) {
-      const corrected = n + 1.6 * (d.glucose - 100) / 100;
-      formulas.push("Na terkoreksi glukosa (Katz) = " + f(n) + " + 1,6 × (" + f(d.glucose) +
-        " − 100)/100 = " + f(corrected) + " mEq/L.");
-      formulas.push("Tonisitas estimasi = 2 × " + f(n) + " + " + f(d.glucose) + "/18 = " +
-        f(2 * n + d.glucose / 18) + " mOsm/kg. Ureum tidak dimasukkan.");
-    }
     if (tbw) formulas.push("Total air tubuh (TBW) = " + f(d.weight) + " × " + f(d.tbw) + " = " + f(tbw) + " L.");
     const refs = hypo ? ["naLow", "naUpdate", "naCalc"] : ["naHigh", "naCalc"];
+    if (d.glucose > 100) refs.push("naGlucose");
+    const glucoseNote = d.glucose > 100 ? ["Na terkoreksi glukosa " + f(corrected) + " mEq/L."] : [];
     const result = (dose, rate, access, check, alert = "", notes = []) =>
-      report(title, dose, rate, access, check, refs, { alert, notes, formulas });
+      report(title, dose, rate, access, check, refs, { alert, notes: [...glucoseNote, ...notes], formulas });
     const neuro = d.naSymptoms === "severe" || d.naSymptoms === "moderate";
     const glucoseConfounder = d.glucose >= 250;
     if (hypo) {
-      if (glucoseConfounder || d.tonicity !== "hypotonic") {
-        return result("Tentukan tonisitas dan penyebab sebelum memilih cairan koreksi Na rendah.",
-          "", "", "Ulang Na, cek GDS dan osmolalitas serum. Evaluasi segera bila gejala neurologis atau Na <120.",
-          glucoseConfounder ? "Hiperglikemia bermakna. Gunakan jalur hiperglikemia/DKA–HHS bila sesuai." :
-            neuro ? "Gejala neurologis memerlukan penilaian segera, termasuk apakah berkaitan dengan hiponatremia hipotonik." : "");
+      const osmKnown = d.serumOsm != null;
+      const osmLow = osmKnown && d.serumOsm < 275;
+      const osmUncertain = osmKnown && !osmLow;
+      const inferredLow = effectiveOsm !== null && effectiveOsm < 275 && corrected < 135;
+      const confirmedOrLikely = osmLow || (!osmKnown && inferredLow);
+      const requireReview = glucoseConfounder || (!osmLow && corrected >= 135) ||
+        (osmUncertain && !inferredLow) || (!osmLow && effectiveOsm !== null && !inferredLow);
+      const osmNote = osmLow ? "Osmolalitas serum " + f(d.serumOsm) + " mOsm/kg menunjukkan hiponatremia hipotonik." :
+        osmUncertain ? "Osmolalitas total " + f(d.serumOsm) + " mOsm/kg. Tinjau ureum, osmole lain, dan kemungkinan artefak sebelum koreksi spesifik." :
+          inferredLow ? "GDS dan Na mendukung hiponatremia hipotonik. Pertimbangkan osmolalitas terukur bila hasil meragukan." :
+            "Bila osmolalitas belum ada, cek GDS segera. Verifikasi hiponatremia hipotonik bila hasil meragukan.";
+      const monitor = ["Pantau diuresis. Koreksi K juga dapat menaikkan Na. Batas konservatif kenaikan Na ≤8 mEq/L dalam 24 jam."];
+      if (tbw) {
+        const target = Math.min(135, n + 5);
+        formulas.push("Target awal simulasi = " + f(target) + " mEq/L. Defisit Na teoretis = " + f(tbw) +
+          " × (" + f(target) + " − " + f(n) + ") = " + f(tbw * (target - n)) +
+          " mEq. Angka ini tidak dipakai sebagai dosis infus.");
       }
+      if (d.volume === "shock") return result("NaCl 0,9% atau kristaloid isotonik untuk resusitasi sesuai protokol syok.",
+        "Titrasi terhadap perfusi.", "IV perifer paten atau akses resusitasi.", "Nilai hemodinamik segera dan ulang Na serial setelah resusitasi.",
+        neuro ? "Syok dan gejala neurologis memerlukan penilaian simultan; pertimbangkan NaCl 3% bila gejala berat disebabkan hiponatremia hipotonik." :
+          "Pemulihan volume dapat memicu diuresis air dan kenaikan Na cepat.", monitor);
+      if (requireReview) return result("Tunda skema koreksi spesifik Na rendah sambil memeriksa penyebab.",
+        "", "", "Cek GDS, osmolalitas serum dan ulang Na bila hasil tidak sesuai. Evaluasi segera bila gejala neurologis atau Na <120.",
+        glucoseConfounder ? "Hiperglikemia bermakna. Gunakan jalur hiperglikemia/DKA–HHS bila sesuai." :
+          "Na rendah belum tentu hipotonik. Bila hasil tidak selaras, periksa Na dengan ISE langsung dan tinjau penyebab.",
+        [osmNote]);
+      if (neuro && n >= 130) return result("Cari penyebab lain dari gejala neurologis pada Na 130–134 mEq/L.",
+        "", "", "Evaluasi segera dan cek ulang Na/GDS. Pertimbangkan terapi hipertonik hanya bila gejala jelas terkait penurunan Na akut.",
+        "Gejala neurologis memerlukan penilaian segera.", [osmNote]);
       if (neuro) {
         const smallBolus = d.weight !== null && d.weight < 60;
         const volume = smallBolus ? Math.round(2 * d.weight) : 150;
-        return result("NaCl 3% " + volume + " mL IV sebagai bolus awal" +
+        if (tbw) {
+          const perLiter = (513 - n) / (tbw + 1);
+          formulas.push("Adrogué–Madias per 1 L NaCl 3% = (513 − " + f(n) + ")/(" + f(tbw) + " + 1) = " + f(perLiter) + " mEq/L.");
+          formulas.push("Perkiraan untuk " + volume + " mL ≈ " + f(perLiter) + " × " + f(volume / 1000) +
+            " = " + f(perLiter * volume / 1000) + " mEq/L. Respons aktual dapat berbeda.");
+        }
+        return result((confirmedOrLikely ? "" : "Jika hiponatremia hipotonik dinilai paling mungkin: ") +
+          "NaCl 3% " + volume + " mL IV sebagai bolus awal" +
           (smallBolus ? " (2 mL/kg untuk BB kecil)." : " (regimen ESE)."),
-          "Selama 20 menit (" + volume * 3 + " mL/jam untuk satu bolus). Target kenaikan awal sekitar 4–6 mEq/L.",
-          "Vena perifer yang paten untuk bolus bila protokol mengizinkan. Pantau tempat infus.",
-          d.naSymptoms === "severe" ? "Cek Na setelah 20 menit/sebelum dosis ulang. Selanjutnya pantau serial, umumnya tiap 2–4 jam saat koreksi aktif." :
-            "Cek Na pada jam ke-1, 6 dan 12 setelah bolus; sesuaikan lebih dini bila gejala berubah.",
-          d.naSymptoms === "severe" ? "Emergensi. Nilai respons gejala dan Na sebelum mengulang bolus." :
-            "Bila gejala sedang memang terkait hiponatremia: satu bolus. Evaluasi dan obati penyebab.",
-          ["Gunakan batas konservatif ≤8 mEq/L per 24 jam. Pada risiko tinggi ODS, target 4–6 mEq/L per 24 jam.",
-           "Pantau diuresis. Koreksi K bersamaan juga dapat menaikkan Na."]);
+          "Selama 20 menit (" + volume * 3 + " mL/jam untuk satu bolus). Target awal kenaikan sekitar 4–6 mEq/L.",
+          "Vena perifer paten untuk bolus bila protokol mengizinkan. Pantau lokasi infus.",
+          d.naSymptoms === "severe" ? "Cek Na dan gejala setelah 20 menit, sebelum bolus berikutnya. Pantau Na tiap 2–4 jam saat koreksi aktif." :
+            "Cek Na pada jam ke-1, 6 dan 12 setelah satu bolus; lebih dini bila gejala memburuk.",
+          d.naSymptoms === "severe" ? "Emergensi. Nilai respons sebelum mengulang bolus. Ambil sampel konfirmasi segera tanpa menunda penanganan emergensi." :
+            "Gunakan bolus bila gejala sedang dinilai akibat hiponatremia.",
+          [osmNote, ...monitor, "NaCl 3% kontinu memerlukan indikasi, titrasi dan monitoring khusus."]);
       }
-      if (d.naSymptoms === "unknown") return result("Tentukan gejala terkait Na sebelum memilih cairan.",
-        "", "", "Evaluasi Na dan gejala segera bila kondisi memburuk.");
-      if (d.volume === "shock") return result("Resusitasi dengan kristaloid isotonik sesuai protokol syok.",
-        "Titrasi terhadap perfusi.", "IV perifer yang paten atau akses resusitasi.", "Nilai hemodinamik segera. Ulang Na serial setelah resusitasi.",
-        "Pemulihan volume dapat memicu diuresis air dan kenaikan Na cepat.");
+      if (d.naSymptoms !== "none") return result("Pilih ada atau tidaknya gejala sebelum menentukan skema koreksi.",
+        "", "", "Evaluasi segera bila gejala neurologis berat.", n < 120 ? "Na <120. Perlu evaluasi segera." : "");
       if (d.volume === "low") {
-        if (tbw) formulas.push("Prediksi ΔNa per 1 L NaCl 0,9% = (154 − " + f(n) + ")/(" + f(tbw) + " + 1) = " + f((154 - n) / (tbw + 1)) + " mEq/L. Asumsi tanpa kehilangan/input lain.");
-        return result("NaCl 0,9% untuk hipovolemia tanpa syok. Titrasi terhadap volume, diuresis dan Na.",
-          d.weight ? "Awal 0,5–1 mL/kg/jam = " + f(d.weight * 0.5) + "–" + f(d.weight) + " mL/jam." : "Awal 0,5–1 mL/kg/jam. Isi BB untuk konversi.",
-          "IV perifer.", "Ulang Na sekitar 4–6 jam saat koreksi aktif, lebih awal bila urine mendadak meningkat.",
-          n < 120 ? "Na <120. Perlu pemantauan ketat dan penilaian senior." : "",
-          ["Batas konservatif kenaikan ≤8 mEq/L per 24 jam."]);
+        const lowRate = d.weight ? d.weight * 0.5 : null;
+        const highRate = d.weight || null;
+        if (tbw) formulas.push("Adrogué–Madias per 1 L NaCl 0,9% = (154 − " + f(n) + ")/(" +
+          f(tbw) + " + 1) = " + f((154 - n) / (tbw + 1)) + " mEq/L. Diuresis dapat mengubah respons.");
+        return result("NaCl 0,9% IV untuk hipovolemia tanpa syok; titrasi terhadap volume, diuresis dan Na.",
+          lowRate === null ? "Awal 0,5–1 mL/kg/jam. Isi BB untuk konversi." :
+            f(lowRate) + "–" + f(highRate) + " mL/jam. Ekuivalen " + f(lowRate * 24) + "–" + f(highRate * 24) +
+              " mL/24 jam bila laju tetap; sesuaikan sebelum 24 jam berdasarkan respons.",
+          "IV perifer.", "Ulang Na 4–6 jam setelah mulai, atau lebih cepat bila urine mendadak meningkat.",
+          n < 120 ? "Na <120. Perlu pemantauan ketat dan penilaian senior." : "", [osmNote, ...monitor]);
       }
-      return result(d.volume === "unknown" ? "Nilai status volume sebelum memilih cairan." :
-        "Tatalaksana penyebab. Pembatasan cairan dapat dipertimbangkan pada SIADH atau kelebihan volume sesuai konteks.",
-        "", "", "Ulang Na menurut derajat dan respons. Bila koreksi aktif di RS, sekitar 4–6 jam atau lebih dini sesuai kondisi.",
-        n < 120 ? "Na <120. Evaluasi segera dan pantau ketat." : "",
-        ["NaCl 0,9% dapat memperburuk SIADH. Gunakan osmolalitas urine dan Na urine untuk membantu penilaian jika tersedia."]);
+      if (d.volume === "normal" && d.naCause === "oral") {
+        if (n < 125) return result("Jangan mengandalkan kapsul garam sebagai koreksi tunggal pada Na <125.",
+          "", "", "Ulang Na dan lakukan evaluasi klinis terpantau.", "Perlu keputusan terapi individual.", [osmNote]);
+        const perCap = 500 / 58.44;
+        if (!d.saltCaps || !d.saltTimes) return result("NaCl 500 mg per kapsul ≈ " + f(perCap) +
+          " mEq Na. Masukkan jumlah kapsul dan frekuensi sesuai order untuk menghitung dosis harian.",
+          "", "Oral bila mampu menelan.", "Ulang Na setelah perubahan terapi sesuai derajat dan risiko.", "", [osmNote]);
+        const daily = d.saltCaps * d.saltTimes;
+        formulas.push("Na/kapsul = 500 ÷ 58,44 = " + f(perCap) + " mEq. Na/hari = " + daily + " × " + f(perCap) + " ≈ " + f(daily * perCap) + " mEq.");
+        return result("NaCl 500 mg: " + d.saltCaps + " kapsul × " + d.saltTimes + " kali/hari = " +
+          f(daily * 0.5) + " g NaCl/hari (≈" + f(daily * perCap) + " mEq Na/hari).",
+          "Dosis oral terbagi sesuai order.", "Oral.", "Ulang Na setelah terapi dimulai atau dosis berubah, sesuai derajat dan risiko.",
+          "", [osmNote, "Hasil ini mengonversi dosis yang dimasukkan. Pada SIADH, restriksi cairan umumnya lini pertama; NaCl oral hanya pada pasien terpilih."]);
+      }
+      const guidance = d.volume === "unknown" ? "Isi status volume untuk memilih opsi cairan." :
+        d.volume === "high" ? "Untuk kelebihan volume, tata laksana penyebab dan pertimbangkan pembatasan cairan." :
+          d.naCause === "siad" ? "Jika SIADH, pertimbangkan restriksi cairan sebagai lini pertama. NaCl oral dipakai pada kasus terpilih." :
+            "Pada euvolemia, evaluasi SIADH, obat, insufisiensi adrenal dan penyebab lain sebelum terapi spesifik.";
+      return result(guidance, "", "", "Ulang Na sesuai derajat; pada koreksi aktif di RS sekitar 4–6 jam atau lebih dini sesuai kondisi.",
+        n < 120 ? "Na <120. Evaluasi segera dan pantau ketat." : "", [osmNote]);
     }
 
     if (tbw) formulas.push("Defisit air ke Na 145 = " + f(tbw) + " × (" + f(n) + "/145 − 1) = " + f(tbw * (n / 145 - 1)) + " L. Belum memasukkan kehilangan berjalan.");

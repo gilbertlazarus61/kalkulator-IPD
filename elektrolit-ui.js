@@ -35,19 +35,26 @@
   function fields(key) {
     const raw = parse(byId(key).value);
     const value = raw === null || !Number.isFinite(raw) ? null : mmol(key, raw, unit(key));
-    if (key === "na") return [glucose, weight,
-      select("naSymptoms", "Gejala terkait Na", [pending, ["none", "Tidak ada"],
-        ["moderate", "Sedang: mual tanpa muntah, bingung, nyeri kepala"],
-        ["severe", "Berat: kejang, koma, somnolen berat, muntah atau distres kardiorespirasi"]]),
-      select("volume", "Status volume", [pending, ["low", "Hipovolemia tanpa syok"], ["normal", "Euvolemia"],
-        ["high", "Hipervolemia"], ["shock", "Syok / hipoperfusi"]]),
-      ...(value === null || value < 135 ? [select("tonicity", "Tonisitas pada Na rendah", [pending,
-        ["hypotonic", "Hipotonik terkonfirmasi"], ["other", "Nonhipotonik"]])] : []),
-      ...(value !== null && value > 145 ? [select("duration", "Durasi hipernatremia", [pending, ["acute", "<48 jam"], ["chronic", "≥48 jam"]]), renal] : []),
-      select("tbw", "Faktor total air tubuh", [["none", "Belum dipilih"], ["0.6", "0,60 · laki-laki dewasa"],
-        ["0.5", "0,50 · perempuan dewasa / laki-laki dengan deplesi air"],
-        ["0.45", "0,45 · perempuan lansia"], ["0.4", "0,40 · perempuan dengan deplesi air"],
-        ["0.55", "0,55 · laki-laki lansia"]])];
+    if (key === "na") {
+      const low = value === null || value < 135;
+      const euvolemia = state.volume === "normal";
+      return [glucose, weight,
+        select("naSymptoms", "Gejala terkait Na", [pending, ["none", "Tidak ada"],
+          ["moderate", "Sedang: mual tanpa muntah, bingung, nyeri kepala"],
+          ["severe", "Berat: kejang, koma, somnolen berat, muntah atau distres kardiorespirasi"]]),
+        select("volume", "Status volume", [pending, ["low", "Hipovolemia tanpa syok"], ["normal", "Euvolemia"],
+          ["high", "Hipervolemia"], ["shock", "Syok / hipoperfusi"]]),
+        ...(low ? [number("serumOsm", "Osmolalitas serum (mOsm/kg)", "Opsional", 150, 500)] : []),
+        ...(low && euvolemia ? [select("naCause", "Konteks euvolemia", [pending, ["siad", "SIADH diketahui / dicurigai"],
+          ["oral", "NaCl oral sudah diindikasikan / diresepkan"]])] : []),
+        ...(low && euvolemia && state.naCause === "oral" ? [
+          select("saltCaps", "NaCl 500 mg · kapsul per dosis", [["0", "Pilih"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]]),
+          select("saltTimes", "Frekuensi per hari", [["0", "Pilih"], ["1", "1 kali"], ["2", "2 kali"], ["3", "3 kali"], ["4", "4 kali"]])] : []),
+        ...(value !== null && value > 145 ? [select("duration", "Durasi hipernatremia", [pending, ["acute", "<48 jam"], ["chronic", "≥48 jam"]]), renal] : []),
+        select("tbw", "Faktor total air tubuh", [["none", "Belum dipilih"], ["0.6", "0,60 · laki-laki dewasa"],
+          ["0.5", "0,50 · perempuan dewasa / laki-laki lansia atau deplesi air"],
+          ["0.45", "0,45 · perempuan lansia"], ["0.4", "0,40 · perempuan dengan deplesi air"]])];
+    }
     if (key === "k") {
       const ecg = select("ecg", "EKG", [pending, ["normal", "Tanpa perubahan terkait K"], ["abnormal", "Ada perubahan yang sesuai gangguan K"]]);
       if (value !== null && value >= 5.5) return [ecg, glucose, renal];
@@ -171,7 +178,7 @@
     clear();
     const key = byId("focus").value;
     const data = { glucose: null, weight: null, tbw: null, renal: "unknown", caType: "total", albumin: null,
-      naSymptoms: "unknown", tonicity: "unknown", duration: "unknown", oral: "unknown", ecg: "unknown",
+      naSymptoms: "unknown", serumOsm: null, duration: "unknown", oral: "unknown", ecg: "unknown",
       kDose: "auto", kVolume: null, kRate: 10, kPermits80: false, access: "peripheral" };
     const labBounds = { na: [80, 225], k: [0.5, 15], ca: [0.1, 10], mg: [0.05, 12], p: [0.05, 15] };
     for (const lab of keys) {
@@ -203,6 +210,8 @@
       data[field.key] = value;
     }
     data.kRate = Number(data.kRate);
+    data.saltCaps = Number(data.saltCaps || 0);
+    data.saltTimes = Number(data.saltTimes || 0);
     if (data.tbw === "none") data.tbw = null;
     else if (data.tbw !== null) data.tbw = Number(data.tbw);
     for (const flag of ["kPermits80", "caCritical", "pProduct"]) data[flag] = data[flag] === "yes";
