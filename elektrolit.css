@@ -1,0 +1,21 @@
+.el-grid { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,1fr); gap:1.25rem; align-items:start; }
+.el-labs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.5rem; }
+.el-labs select { padding-inline:.25rem; font-size:.8rem; }
+.el-labs input { min-width:0; padding-inline:.4rem; }
+.el-context,.el-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
+.el-fields { margin-top:.8rem; }
+.el-context .field label,.el-fields label { font-size:.9rem; }
+.el-output { display:grid; gap:1.15rem; min-width:0; }
+.el-actions { display:flex; flex-wrap:wrap; gap:.55rem; }
+.el-actions button:first-child { background:var(--teal); color:white; border-color:var(--teal); }
+.el-alert { padding:.7rem .8rem; border-radius:.5rem; background:#fff1cc; color:#653b0a; margin-block:.7rem; }
+#el-diagnosis { color:var(--teal); font-size:1.15rem; font-weight:750; margin-bottom:.6rem; }
+#el-plan { margin-block:.5rem; }
+#el-plan > div { padding:.6rem 0; border-top:1px solid var(--border); }
+#el-plan dt { color:var(--muted); font-weight:700; font-size:.84rem; }
+#el-plan dd { margin:.18rem 0 0; text-align:left; font-weight:500; line-height:1.46; }
+#el-notes,#el-source,.el-reference p,#el-formulas { color:var(--muted); font-size:.9rem; }
+#el-formulas p { background:#edf6f4; padding:.55rem; border-radius:.35rem; }
+[aria-invalid=true] { outline:2px solid #a22133; }
+@media(max-width:850px) { .el-grid {grid-template-columns:1fr;} }
+@media(max-width:430px) { .el-labs {grid-template-columns:repeat(3,minmax(0,1fr));} }

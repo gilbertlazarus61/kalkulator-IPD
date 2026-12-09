@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b31">
+  <title>Koreksi Elektrolit · Kalkulator IPD</title>
+  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="elektrolit.css?v=1">
+  <script defer src="elektrolit.js?v=1"></script>
+  <script defer src="elektrolit-ui.js?v=1"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="shell heading">
+      <p class="section-label">Kalkulator IPD · Dewasa</p>
+      <h1>Koreksi Elektrolit</h1>
+    </div>
+    <nav class="shell menu" aria-label="Menu kalkulator">
+      <a href="./">Drip Obat</a>
+      <a href="agd.html">Analisis AGD</a>
+      <a href="elektrolit.html" aria-current="page">Koreksi Elektrolit</a>
+    </nav>
+  </header>
+  <main class="shell el-grid">
+    <section class="card">
+      <h2>Data pemeriksaan</h2>
+      <form id="el-form" novalidate>
+        <div class="wide el-labs">
+          <div class="field"><label for="el-na">Na</label><input id="el-na" inputmode="decimal"><small>mEq/L</small></div>
+          <div class="field"><label for="el-k">K</label><input id="el-k" inputmode="decimal"><small>mEq/L</small></div>
+          <div class="field"><label for="el-ca">Ca</label><input id="el-ca" inputmode="decimal"><select id="el-ca-unit" aria-label="Satuan kalsium"><option>mg/dL</option><option>mmol/L</option><option>mEq/L</option></select></div>
+          <div class="field"><label for="el-mg">Mg</label><input id="el-mg" inputmode="decimal"><select id="el-mg-unit" aria-label="Satuan magnesium"><option>mg/dL</option><option>mmol/L</option><option>mEq/L</option></select></div>
+          <div class="field"><label for="el-p">Fosfat</label><input id="el-p" inputmode="decimal"><select id="el-p-unit" aria-label="Satuan fosfat"><option>mg/dL</option><option>mmol/L</option></select></div>
+        </div>
+        <div class="field wide"><label for="el-focus">Elektrolit untuk dianalisis</label>
+          <select id="el-focus"><option value="na">Natrium</option><option value="k">Kalium</option><option value="ca">Kalsium</option><option value="mg">Magnesium</option><option value="p">Fosfat</option></select>
+        </div>
+        <div class="wide el-context" id="el-context"></div>
+        <details class="wide">
+          <summary>Ureum, kreatinin, dan eGFR</summary>
+          <div class="el-fields">
+            <div class="field"><label for="el-urea">Ureum (mg/dL)</label><input id="el-urea" inputmode="decimal"></div>
+            <div class="field"><label for="el-cr">Kreatinin (mg/dL)</label><input id="el-cr" inputmode="decimal"></div>
+            <div class="field"><label for="el-egfr">eGFR (mL/menit/1,73 m²)</label><input id="el-egfr" inputmode="decimal"></div>
+          </div>
+        </details>
+        <div class="wide el-actions"><button type="submit">Hitung koreksi</button><button type="reset">Reset</button></div>
+        <p id="el-error" class="wide el-alert" role="alert" hidden></p>
+      </form>
+    </section>
+    <div class="el-output">
+      <section class="card" id="el-results" aria-labelledby="el-result-title">
+        <h2 id="el-result-title" tabindex="-1">Hasil koreksi</h2>
+        <p id="el-empty">Isi elektrolit yang akan dianalisis. Kolom elektrolit lain boleh kosong.</p>
+        <div id="el-content" hidden>
+          <p id="el-diagnosis"></p>
+          <p id="el-alert" class="el-alert" hidden></p>
+          <dl id="el-plan"></dl>
+          <details id="el-calculation" hidden><summary>Lihat dasar hitung</summary><div id="el-formulas"></div></details>
+          <div id="el-notes"></div>
+          <p id="el-source"></p>
+        </div>
+      </section>
+      <section class="card el-reference"><h2>Penggunaan</h2><p>Untuk dewasa. Gunakan hasil laboratorium terbaru, kondisi klinis, etiket sediaan, dan protokol RS sebelum menulis order. Estimasi perubahan kadar perlu dikonfirmasi dengan pemeriksaan serial.</p></section>
+    </div>
+  </main>
+</body>
+</html>
